@@ -1,4 +1,5 @@
 
+/* Global */
 * {
   margin: 0;
   padding: 0;
@@ -25,6 +26,7 @@ body {
   padding: 25px 18px;
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
 }
 
 .brand {
@@ -51,6 +53,10 @@ body {
   border-radius: 9px;
   font-size: 15px;
   cursor: pointer;
+}
+
+.new-chat:hover {
+  background: #1d4ed8;
 }
 
 .sidebar-info {
@@ -85,6 +91,10 @@ body {
   margin-right: 8px;
 }
 
+.status-dot.offline {
+  background: #ef4444;
+}
+
 /* Main content */
 .main-content {
   flex: 1;
@@ -95,6 +105,7 @@ body {
 
 .topbar {
   height: 75px;
+  min-height: 75px;
   border-bottom: 1px solid #e5e7eb;
   padding: 15px 35px;
   display: flex;
@@ -118,6 +129,10 @@ body {
   padding: 9px 15px;
   border-radius: 8px;
   cursor: pointer;
+}
+
+.clear-btn:hover {
+  background: #f1f5f9;
 }
 
 /* Chat area */
@@ -169,19 +184,33 @@ body {
   border-color: #2563eb;
 }
 
-/* Messages */
+/* Messages container */
 .messages {
   max-width: 850px;
-  margin: auto;
+  width: 100%;
+  margin: 0 auto;
 }
 
+/* Common message row */
 .message-row {
   display: flex;
   gap: 15px;
   margin-bottom: 30px;
   align-items: flex-start;
+  width: 100%;
 }
 
+/* AI messages - LEFT */
+.message-row.assistant {
+  justify-content: flex-start;
+}
+
+/* User messages - RIGHT */
+.message-row.user {
+  justify-content: flex-end;
+}
+
+/* Avatar */
 .avatar {
   width: 35px;
   height: 35px;
@@ -199,9 +228,13 @@ body {
   color: #334155;
 }
 
+/* Message content */
 .message-content {
   line-height: 1.7;
   min-width: 0;
+  max-width: 75%;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .message-content strong {
@@ -214,6 +247,17 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* Provider label */
+.provider-label {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #16a34a;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+/* Typing indicator */
 .typing {
   color: #64748b;
 }
@@ -258,6 +302,10 @@ body {
   cursor: pointer;
 }
 
+.send-btn:hover {
+  background: #1d4ed8;
+}
+
 .send-btn:disabled {
   background: #94a3b8;
   cursor: not-allowed;
@@ -294,5 +342,13 @@ body {
 
   .topbar {
     padding: 15px;
+  }
+
+  .message-content {
+    max-width: 85%;
+  }
+
+  .messages {
+    width: 100%;
   }
 }
