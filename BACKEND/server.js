@@ -1,31 +1,37 @@
+
 require("dotenv").config();
 
 const express = require("express");
-app.use(cors({
-    origin: process.env.CORS_ORIGIN
-        ? process.env.CORS_ORIGIN.split(",")
-        : "http://localhost:5173"
-}));
+const cors = require("cors");
 
 const app = express();
 
-app.use(cors());
+// Middleware
+app.use(cors({
+    origin: process.env.CORS_ORIGIN
+        ? process.env.CORS_ORIGIN.split(",").map(origin => origin.trim())
+        : "http://localhost:5173"
+}));
+
 app.use(express.json());
 
+// Configuration
 const PORT = process.env.PORT || 5000;
 
 const OLLAMA_URL = process.env.OLLAMA_URL;
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "llama3.2:1b";
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
-// Initialize Gemini client when needed
+const USE_OLLAMA = process.env.USE_OLLAMA !== "false";
+
+// Gemini client
 let geminiClient;
 
 async function getGeminiClient() {
     if (!GEMINI_API_KEY) {
-        throw new Error("Gemini API key is missing in .env");
+        throw new Error("Gemini API key is missing");
     }
 
     if (!geminiClient) {
@@ -39,30 +45,11 @@ async function getGeminiClient() {
     return geminiClient;
 }
 
-
-if (process.env.USE_OLLAMA !== "false") {
-    try {
-        console.log("Trying Ollama...");
-
-        const reply = await getOllamaResponse(userMessage);
-
-        return res.json({
-            reply,
-            provider: "ollama"
-        });
-
-    } catch (error) {
-        console.log("Ollama unavailable:", error.message);
-        console.log("Switching to Gemini...");
-    }
-}
-
 // Primary LLM: Ollama
 async function getOllamaResponse(message) {
 
-  
     if (!OLLAMA_URL) {
-        throw new Error("OLLAMA_URL is missing in .env");
+        throw new Error("OLLAMA_URL is missing");
     }
 
     const response = await fetch(
@@ -96,6 +83,7 @@ async function getOllamaResponse(message) {
 
 // Fallback LLM: Gemini
 async function getGeminiResponse(message) {
+
     const ai = await getGeminiClient();
 
     const response = await ai.models.generateContent({
@@ -117,50 +105,65 @@ app.get("/", (req, res) => {
 
 // Chat route
 app.post("/chat", async (req, res) => {
-    const { message } = req.body;
 
-    if (!message || typeof message !== "string" || !message.trim()) {
-        return res.status(400).json({
-            error: "Message is required"
-        });
-    }
-
-    const userMessage = message.trim();
-
-    // First try Ollama
     try {
-        console.log("Trying Ollama...");
+        const { message } = req.body;
 
-        const reply = await getOllamaResponse(userMessage);
+        if (!message || typeof message !== "string" || !message.trim()) {
+            return res.status(400).json({
+                error: "Message is required"
+            });
+        }
 
-        console.log("Ollama response successful");
+        const userMessage = message.trim();
 
-        return res.json({
-            reply,
-            provider: "ollama"
-        });
+        // Try Ollama first, if enabled
+        if (USE_OLLAMA) {
 
-    } catch (ollamaError) {
-        console.log("Ollama unavailable:", ollamaError.message);
-        console.log("Trying Gemini fallback...");
-    }
+            try {
+                console.log("Trying Ollama...");
 
-    // If Ollama fails, try Gemini
-    try {
-        const reply = await getGeminiResponse(userMessage);
+                const reply = await getOllamaResponse(userMessage);
 
-        console.log("Gemini response successful");
+                console.log("Ollama response successful");
 
-        return res.json({
-            reply,
-            provider: "gemini"
-        });
+                return res.json({
+                    reply,
+                    provider: "ollama"
+                });
 
-    } catch (geminiError) {
-        console.error("Gemini error:", geminiError.message);
+            } catch (ollamaError) {
+                console.log("Ollama unavailable:", ollamaError.message);
+                console.log("Switching to Gemini...");
+            }
+        }
 
-        return res.status(503).json({
-            error: "Both Ollama and Gemini are unavailable."
+        // Gemini fallback
+        try {
+            console.log("Trying Gemini...");
+
+            const reply = await getGeminiResponse(userMessage);
+
+            console.log("Gemini response successful");
+
+            return res.json({
+                reply,
+                provider: "gemini"
+            });
+
+        } catch (geminiError) {
+            console.error("Gemini error:", geminiError.message);
+
+            return res.status(503).json({
+                error: "Gemini API is unavailable. Please try again later."
+            });
+        }
+
+    } catch (error) {
+        console.error("Chat error:", error);
+
+        return res.status(500).json({
+            error: "Internal server error"
         });
     }
 });
